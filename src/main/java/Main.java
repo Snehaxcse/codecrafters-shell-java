@@ -6,7 +6,12 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
+
             String command = scanner.nextLine();
+
+            if (command.equals("exit")) {
+                break; // terminate shell
+            }
 
             System.out.println(command + ": command not found");
         }
