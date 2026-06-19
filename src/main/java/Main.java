@@ -7,6 +7,8 @@ import java.util.*;
 
 public class Main {
 
+    private static int nextJobNumber = 1;
+
 
     private static final Set<String> BUILTINS =
             new HashSet<String>(
@@ -200,14 +202,93 @@ if (errorRedirectFile != null) {
                 default:
 
 
-                    runExternal(
-        parts,
-        command,
-        redirectFile,
-        errorRedirectFile,
-        appendOutput,
-        appendError
-);
+                    private static void runExternal(
+        String[] commandParts,
+        String command,
+        String redirectFile,
+        String errorRedirectFile,
+        boolean appendOutput,
+        boolean appendError
+) {
+
+    boolean background = false;
+
+    if (commandParts.length > 0 &&
+            commandParts[commandParts.length - 1].equals("&")) {
+
+        background = true;
+        commandParts = Arrays.copyOf(
+                commandParts,
+                commandParts.length - 1
+        );
+
+        if (commandParts.length == 0) {
+            return;
+        }
+
+        command = commandParts[0];
+    }
+
+    File executable = findExecutable(command);
+
+    if (executable == null) {
+        System.out.println(command + ": command not found");
+        return;
+    }
+
+    try {
+
+        ProcessBuilder pb =
+                new ProcessBuilder(Arrays.asList(commandParts));
+
+        pb.directory(currentDirectory);
+
+        if (redirectFile != null) {
+
+            if (appendOutput) {
+                pb.redirectOutput(
+                        ProcessBuilder.Redirect.appendTo(
+                                new File(redirectFile)
+                        )
+                );
+            } else {
+                pb.redirectOutput(new File(redirectFile));
+            }
+
+            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+        } else if (errorRedirectFile != null) {
+
+            if (appendError) {
+                pb.redirectError(
+                        ProcessBuilder.Redirect.appendTo(
+                                new File(errorRedirectFile)
+                        )
+                );
+            } else {
+                pb.redirectError(new File(errorRedirectFile));
+            }
+
+            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+
+        } else {
+            pb.inheritIO();
+        }
+
+        Process process = pb.start();
+
+        if (background) {
+            System.out.println(
+                    "[" + nextJobNumber++ + "] " + process.pid()
+            );
+        } else {
+            process.waitFor();
+        }
+
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
             }
         }
     }
