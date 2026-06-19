@@ -8,8 +8,11 @@ public class Main {
 
     private static final Set<String> BUILTINS =
             new HashSet<String>(
-                    Arrays.asList("echo", "exit", "type", "pwd")
+                    Arrays.asList("echo", "exit", "type", "pwd", "cd")
             );
+
+    private static File currentDirectory =
+            new File(System.getProperty("user.dir"));
 
     public static void main(String[] args) {
 
@@ -43,7 +46,15 @@ public class Main {
                     break;
 
                 case "pwd":
-                    System.out.println(System.getProperty("user.dir"));
+                    System.out.println(
+                            currentDirectory.getAbsolutePath()
+                    );
+                    break;
+
+                case "cd":
+                    if (parts.length > 1) {
+                        changeDirectory(parts[1]);
+                    }
                     break;
 
                 case "type":
@@ -55,6 +66,20 @@ public class Main {
                 default:
                     runExternal(parts, command);
             }
+        }
+    }
+
+    private static void changeDirectory(String path) {
+
+        File target = new File(path);
+
+        if (target.exists() && target.isDirectory()) {
+            currentDirectory = target.getAbsoluteFile();
+        } else {
+            System.out.println(
+                    "cd: " + path +
+                    ": No such file or directory"
+            );
         }
     }
 
@@ -125,6 +150,8 @@ public class Main {
 
             ProcessBuilder pb =
                     new ProcessBuilder(commandParts);
+
+            pb.directory(currentDirectory);
 
             pb.inheritIO();
 
