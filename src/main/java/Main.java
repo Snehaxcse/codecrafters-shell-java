@@ -364,51 +364,51 @@ public class Main {
 
 
     private static void runExternal(
-            String[] commandParts,
-            String command
-    ) {
+        String[] commandParts,
+        String command
+) {
 
 
-        File executable = findExecutable(command);
+    File executable = findExecutable(command);
 
 
-        if (executable == null) {
+    if (executable == null) {
 
 
-            System.out.println(
-                    command + ": command not found"
-            );
+        System.out.println(
+                command + ": command not found"
+        );
 
 
-            return;
-        }
-
-
-        try {
-
-
-            ProcessBuilder pb =
-                    new ProcessBuilder(
-                            Arrays.asList(commandParts)
-                    );
-
-
-            pb.directory(currentDirectory);
-
-
-            pb.inheritIO();
-
-
-            Process process = pb.start();
-
-
-            process.waitFor();
-
-
-        } catch (Exception e) {
-
-
-            e.printStackTrace();
-        }
+        return;
     }
+
+
+    try {
+
+
+        ProcessBuilder pb =
+                new ProcessBuilder(
+                        Arrays.asList(commandParts)
+                );
+
+
+        pb.directory(currentDirectory);
+
+
+        pb.inheritIO();
+
+
+        Process process = pb.start();
+
+
+        process.waitFor();
+
+
+    } catch (Exception e) {
+
+
+        e.printStackTrace();
+    }
+}
 }
