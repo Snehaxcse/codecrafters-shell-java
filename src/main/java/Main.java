@@ -19,27 +19,10 @@ public class Main {
  
     private static final AtomicInteger jobCounter = new AtomicInteger(0);
  
-    private static final List<Job> jobList = new ArrayList<>();
- 
-    private static class Job {
-        int number;
-        long pid;
-        String command;
-        String status;
-        Process process;
- 
-        Job(int number, long pid, String command, Process process) {
-            this.number = number;
-            this.pid = pid;
-            this.command = command;
-            this.status = "Running";
-            this.process = process;
-        }
- 
-        boolean isRunning() {
-            return process.isAlive();
-        }
-    }
+    // Tracks background jobs: [jobNumber, pid, commandString]
+    private static final List<long[]> backgroundJobs = new ArrayList<>();
+    // Parallel list of command strings for display
+    private static final List<String> jobCommands = new ArrayList<>();
  
  
     public static void main(String[] args) {
@@ -160,7 +143,9 @@ public class Main {
  
  
             if (runInBackground) {
-                runBackground(parts, command);
+                // Reconstruct the original command string (without &) for display
+                String cmdString = String.join(" ", parts) + " &";
+                runBackground(parts, command, cmdString);
                 continue;
             }
  
@@ -200,13 +185,7 @@ public class Main {
  
  
                 case "jobs":
-                    for (Job job : jobList) {
-                        if (job.isRunning()) {
-                            String marker = "+";
-                            String statusField = String.format("%-24s", job.status);
-                            System.out.println("[" + job.number + "]" + marker + "  " + statusField + job.command + " &");
-                        }
-                    }
+                    printJobs();
                     break;
  
  
@@ -259,7 +238,7 @@ public class Main {
     }
  
  
-    private static void runBackground(String[] commandParts, String command) {
+    private static void runBackground(String[] commandParts, String command, String cmdString) {
  
         File executable = findExecutable(command);
  
@@ -278,16 +257,37 @@ public class Main {
             int jobNumber = jobCounter.incrementAndGet();
             long pid = process.pid();
  
-            // Build original command string for display
-            String commandStr = String.join(" ", commandParts);
- 
-            Job job = new Job(jobNumber, pid, commandStr, process);
-            jobList.add(job);
+            // Store job: index 0 = jobNumber, index 1 = pid
+            backgroundJobs.add(new long[]{jobNumber, pid});
+            jobCommands.add(cmdString);
  
             System.out.println("[" + jobNumber + "] " + pid);
  
         } catch (Exception e) {
             e.printStackTrace();
+        }
+    }
+ 
+ 
+    private static void printJobs() {
+        int size = backgroundJobs.size();
+        for (int i = 0; i < size; i++) {
+            long[] job = backgroundJobs.get(i);
+            int jobNumber = (int) job[0];
+            String cmd = jobCommands.get(i);
+ 
+            // Marker: + for most recent, - for second most recent, space for rest
+            char marker;
+            if (i == size - 1) {
+                marker = '+';
+            } else if (i == size - 2) {
+                marker = '-';
+            } else {
+                marker = ' ';
+            }
+ 
+            // Format: [N]+  Running                 cmd &
+            System.out.printf("[%d]%c  %-20s    %s%n", jobNumber, marker, "Running", cmd);
         }
     }
  
