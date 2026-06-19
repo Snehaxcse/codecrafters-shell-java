@@ -4,56 +4,47 @@ import java.util.Set;
 import java.util.HashSet;
 import java.util.Arrays;
 
-
 public class Main {
-
 
     private static final Set<String> BUILTINS =
             new HashSet<String>(
-                    Arrays.asList("echo", "exit", "type")
+                    Arrays.asList("echo", "exit", "type", "pwd")
             );
-
 
     public static void main(String[] args) {
 
-
         Scanner scanner = new Scanner(System.in);
-
 
         while (true) {
 
-
             System.out.print("$ ");
 
-
             String input = scanner.nextLine();
-
 
             if (input.trim().isEmpty()) {
                 continue;
             }
 
-
             String[] parts = input.split("\\s+");
             String command = parts[0];
 
-
             switch (command) {
 
-
                 case "echo":
-                    if (parts.length > 1) {
+                    if (input.length() > 5) {
                         System.out.println(input.substring(5));
                     } else {
                         System.out.println();
                     }
                     break;
 
-
                 case "exit":
                     System.exit(0);
                     break;
 
+                case "pwd":
+                    System.out.println(System.getProperty("user.dir"));
+                    break;
 
                 case "type":
                     if (parts.length > 1) {
@@ -61,44 +52,38 @@ public class Main {
                     }
                     break;
 
-
                 default:
                     runExternal(parts, command);
             }
         }
     }
 
-
     private static void handleType(String cmd) {
-
 
         if (BUILTINS.contains(cmd)) {
             System.out.println(cmd + " is a shell builtin");
             return;
         }
 
-
         File executable = findExecutable(cmd);
 
-
         if (executable != null) {
-            System.out.println(cmd + " is " + executable.getAbsolutePath());
+            System.out.println(
+                    cmd + " is " +
+                    executable.getAbsolutePath()
+            );
         } else {
             System.out.println(cmd + ": not found");
         }
     }
 
-
     private static File findExecutable(String command) {
 
-
         String path = System.getenv("PATH");
-
 
         if (path == null) {
             return null;
         }
-
 
         String[] directories =
                 path.split(
@@ -107,57 +92,45 @@ public class Main {
                         )
                 );
 
-
         for (String dir : directories) {
 
-
             File file = new File(dir, command);
-
 
             if (file.exists()
                     && file.isFile()
                     && file.canExecute()) {
 
-
                 return file;
             }
         }
 
-
         return null;
     }
-
 
     private static void runExternal(
             String[] commandParts,
             String command
     ) {
 
-
         File executable = findExecutable(command);
 
-
         if (executable == null) {
-            System.out.println(command + ": command not found");
+            System.out.println(
+                    command + ": command not found"
+            );
             return;
         }
 
-
         try {
-
 
             ProcessBuilder pb =
                     new ProcessBuilder(commandParts);
 
-
             pb.inheritIO();
-
 
             Process process = pb.start();
 
-
             process.waitFor();
-
 
         } catch (Exception e) {
             e.printStackTrace();
