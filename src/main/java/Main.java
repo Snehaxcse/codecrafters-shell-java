@@ -40,6 +40,7 @@ public class Main {
             String redirectFile = null;
 String errorRedirectFile = null;
 boolean appendOutput = false;
+boolean appendError = false;
 
 
             String[] parts = parseCommand(input);
@@ -78,25 +79,36 @@ if (parts[i].equals(">>") || parts[i].equals("1>>")) {
     parts = newParts;
     break;
 }
+if (parts[i].equals("2>>")) {
+
+
+    errorRedirectFile = parts[i + 1];
+    appendError = true;
+
+
+    String[] newParts = new String[i];
+    System.arraycopy(parts, 0, newParts, 0, i);
+
+
+    parts = newParts;
+    break;
+}
 
 
     if (parts[i].equals("2>")) {
 
 
-        errorRedirectFile = parts[i + 1];
+    errorRedirectFile = parts[i + 1];
+    appendError = false;
 
 
-        String[] newParts = new String[i];
+    String[] newParts = new String[i];
+    System.arraycopy(parts, 0, newParts, 0, i);
 
 
-        System.arraycopy(parts, 0, newParts, 0, i);
-
-
-        parts = newParts;
-
-
-        break;
-    }
+    parts = newParts;
+    break;
+}
 }
 
 
@@ -188,7 +200,8 @@ if (errorRedirectFile != null) {
         command,
         redirectFile,
         errorRedirectFile,
-        appendOutput
+        appendOutput,
+        appendError
 );
             }
         }
@@ -454,7 +467,8 @@ if (errorRedirectFile != null) {
         String command,
         String redirectFile,
         String errorRedirectFile,
-        boolean appendOutput
+        boolean appendOutput,
+        boolean appendError
 ) {
 
 
@@ -515,9 +529,23 @@ if (errorRedirectFile != null) {
         } else if (errorRedirectFile != null) {
 
 
-            pb.redirectError(
+           if (appendError) {
+
+
+    pb.redirectError(
+            ProcessBuilder.Redirect.appendTo(
                     new File(errorRedirectFile)
-            );
+            )
+    );
+
+
+} else {
+
+
+    pb.redirectError(
+            new File(errorRedirectFile)
+    );
+}
 
 
             pb.redirectOutput(
@@ -555,7 +583,7 @@ if (errorRedirectFile != null) {
 
 
     try {
-        new FileOutputStream(fileName, false).close();
+        new FileOutputStream(fileName, true).close();
     } catch (Exception e) {
         e.printStackTrace();
     }
@@ -600,3 +628,4 @@ if (errorRedirectFile != null) {
     }
 }
 }
+
