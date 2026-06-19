@@ -1,4 +1,3 @@
-
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.PrintStream;
@@ -6,8 +5,7 @@ import java.util.*;
 
 
 public class Main {
-
-    private static int nextJobNumber = 1;
+    private static int nextJobId = 1;
 
 
     private static final Set<String> BUILTINS =
@@ -47,6 +45,21 @@ boolean appendError = false;
 
 
             String[] parts = parseCommand(input);
+            boolean background = false;
+
+
+if (parts.length > 0 &&
+        parts[parts.length - 1].equals("&")) {
+
+
+    background = true;
+
+
+    parts = Arrays.copyOf(
+            parts,
+            parts.length - 1
+    );
+}
 
 
             for (int i = 0; i < parts.length - 1; i++) {
@@ -202,93 +215,15 @@ if (errorRedirectFile != null) {
                 default:
 
 
-                    private static void runExternal(
-        String[] commandParts,
-        String command,
-        String redirectFile,
-        String errorRedirectFile,
-        boolean appendOutput,
-        boolean appendError
-) {
-
-    boolean background = false;
-
-    if (commandParts.length > 0 &&
-            commandParts[commandParts.length - 1].equals("&")) {
-
-        background = true;
-        commandParts = Arrays.copyOf(
-                commandParts,
-                commandParts.length - 1
-        );
-
-        if (commandParts.length == 0) {
-            return;
-        }
-
-        command = commandParts[0];
-    }
-
-    File executable = findExecutable(command);
-
-    if (executable == null) {
-        System.out.println(command + ": command not found");
-        return;
-    }
-
-    try {
-
-        ProcessBuilder pb =
-                new ProcessBuilder(Arrays.asList(commandParts));
-
-        pb.directory(currentDirectory);
-
-        if (redirectFile != null) {
-
-            if (appendOutput) {
-                pb.redirectOutput(
-                        ProcessBuilder.Redirect.appendTo(
-                                new File(redirectFile)
-                        )
-                );
-            } else {
-                pb.redirectOutput(new File(redirectFile));
-            }
-
-            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-        } else if (errorRedirectFile != null) {
-
-            if (appendError) {
-                pb.redirectError(
-                        ProcessBuilder.Redirect.appendTo(
-                                new File(errorRedirectFile)
-                        )
-                );
-            } else {
-                pb.redirectError(new File(errorRedirectFile));
-            }
-
-            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-
-        } else {
-            pb.inheritIO();
-        }
-
-        Process process = pb.start();
-
-        if (background) {
-            System.out.println(
-                    "[" + nextJobNumber++ + "] " + process.pid()
-            );
-        } else {
-            process.waitFor();
-        }
-
-    } catch (Exception e) {
-        e.printStackTrace();
-    }
-}
+                    runExternal(
+        parts,
+        command,
+        redirectFile,
+        errorRedirectFile,
+        appendOutput,
+        appendError,
+        background
+);
             }
         }
     }
@@ -554,7 +489,8 @@ if (errorRedirectFile != null) {
         String redirectFile,
         String errorRedirectFile,
         boolean appendOutput,
-        boolean appendError
+        boolean appendError,
+        boolean background
 ) {
 
 
@@ -649,7 +585,23 @@ if (errorRedirectFile != null) {
         Process process = pb.start();
 
 
-        process.waitFor();
+if (background) {
+
+
+    System.out.println(
+            "[" + nextJobId + "] "
+                    + process.pid()
+    );
+
+
+    nextJobId++;
+
+
+} else {
+
+
+    process.waitFor();
+}
 
 
     } catch (Exception e) {
@@ -714,6 +666,3 @@ if (errorRedirectFile != null) {
     }
 }
 }
-
-
-
