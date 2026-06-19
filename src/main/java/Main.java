@@ -19,10 +19,23 @@ public class Main {
  
     private static final AtomicInteger jobCounter = new AtomicInteger(0);
  
-    // Tracks background jobs: [jobNumber, pid, commandString]
-    private static final List<long[]> backgroundJobs = new ArrayList<>();
-    // Parallel list of command strings for display
-    private static final List<String> jobCommands = new ArrayList<>();
+    // Represents a background job
+    private static class Job {
+        int number;
+        long pid;
+        Process process;
+        String commandLine;
+ 
+        Job(int number, long pid, Process process, String commandLine) {
+            this.number = number;
+            this.pid = pid;
+            this.process = process;
+            this.commandLine = commandLine;
+        }
+    }
+ 
+    // List of active background jobs (in insertion order)
+    private static final List<Job> backgroundJobs = new ArrayList<>();
  
  
     public static void main(String[] args) {
@@ -68,60 +81,47 @@ public class Main {
  
                 if (parts[i].equals(">") || parts[i].equals("1>")) {
  
- 
                     redirectFile = parts[i + 1];
                     appendOutput = false;
  
- 
                     String[] newParts = new String[i];
                     System.arraycopy(parts, 0, newParts, 0, i);
- 
  
                     parts = newParts;
                     break;
                 }
  
- 
                 if (parts[i].equals(">>") || parts[i].equals("1>>")) {
- 
  
                     redirectFile = parts[i + 1];
                     appendOutput = true;
  
- 
                     String[] newParts = new String[i];
                     System.arraycopy(parts, 0, newParts, 0, i);
- 
  
                     parts = newParts;
                     break;
                 }
-                if (parts[i].equals("2>>")) {
  
+                if (parts[i].equals("2>>")) {
  
                     errorRedirectFile = parts[i + 1];
                     appendError = true;
  
- 
                     String[] newParts = new String[i];
                     System.arraycopy(parts, 0, newParts, 0, i);
- 
  
                     parts = newParts;
                     break;
                 }
  
- 
                 if (parts[i].equals("2>")) {
- 
  
                     errorRedirectFile = parts[i + 1];
                     appendError = false;
  
- 
                     String[] newParts = new String[i];
                     System.arraycopy(parts, 0, newParts, 0, i);
- 
  
                     parts = newParts;
                     break;
@@ -143,9 +143,12 @@ public class Main {
  
  
             if (runInBackground) {
-                // Reconstruct the original command string (without &) for display
-                String cmdString = String.join(" ", parts) + " &";
-                runBackground(parts, command, cmdString);
+                StringBuilder cmdLine = new StringBuilder();
+                for (int i = 0; i < parts.length; i++) {
+                    if (i > 0) cmdLine.append(" ");
+                    cmdLine.append(parts[i]);
+                }
+                runBackground(parts, command, cmdLine.toString());
                 continue;
             }
  
@@ -155,21 +158,16 @@ public class Main {
  
                 case "echo":
  
- 
                     StringBuilder output = new StringBuilder();
  
- 
                     for (int i = 1; i < parts.length; i++) {
- 
  
                         if (i > 1) {
                             output.append(" ");
                         }
  
- 
                         output.append(parts[i]);
                     }
- 
  
                     writeOutput(
                             output.toString(),
@@ -185,12 +183,11 @@ public class Main {
  
  
                 case "jobs":
-                    printJobs();
+                    handleJobs();
                     break;
  
  
                 case "pwd":
- 
  
                     writeOutput(
                             currentDirectory.getAbsolutePath(),
@@ -202,28 +199,23 @@ public class Main {
  
                 case "cd":
  
- 
                     if (parts.length > 1) {
                         changeDirectory(parts[1]);
                     }
- 
  
                     break;
  
  
                 case "type":
  
- 
                     if (parts.length > 1) {
                         handleType(parts[1]);
                     }
- 
  
                     break;
  
  
                 default:
- 
  
                     runExternal(
                             parts,
@@ -238,7 +230,7 @@ public class Main {
     }
  
  
-    private static void runBackground(String[] commandParts, String command, String cmdString) {
+    private static void runBackground(String[] commandParts, String command, String commandLine) {
  
         File executable = findExecutable(command);
  
@@ -257,9 +249,7 @@ public class Main {
             int jobNumber = jobCounter.incrementAndGet();
             long pid = process.pid();
  
-            // Store job: index 0 = jobNumber, index 1 = pid
-            backgroundJobs.add(new long[]{jobNumber, pid});
-            jobCommands.add(cmdString);
+            backgroundJobs.add(new Job(jobNumber, pid, process, commandLine));
  
             System.out.println("[" + jobNumber + "] " + pid);
  
@@ -269,26 +259,28 @@ public class Main {
     }
  
  
-    private static void printJobs() {
-        int size = backgroundJobs.size();
-        for (int i = 0; i < size; i++) {
-            long[] job = backgroundJobs.get(i);
-            int jobNumber = (int) job[0];
-            String cmd = jobCommands.get(i);
+    private static void handleJobs() {
+        List<Job> toRemove = new ArrayList<>();
  
-            // Marker: + for most recent, - for second most recent, space for rest
-            char marker;
-            if (i == size - 1) {
-                marker = '+';
-            } else if (i == size - 2) {
-                marker = '-';
+        for (Job job : backgroundJobs) {
+            boolean done = !job.process.isAlive();
+ 
+            if (done) {
+                // Reap the process cleanly
+                try { job.process.waitFor(); } catch (InterruptedException ignored) {}
+ 
+                // Format: [N]+  Done                    <command>
+                System.out.printf("[%d]+  Done                    %s%n",
+                        job.number, job.commandLine);
+                toRemove.add(job);
             } else {
-                marker = ' ';
+                // Format: [N]+  Running                 <command> &
+                System.out.printf("[%d]+  Running                 %s &%n",
+                        job.number, job.commandLine);
             }
- 
-            // Format: [N]+  Running                 cmd &
-            System.out.printf("[%d]%c  %-20s    %s%n", jobNumber, marker, "Running", cmd);
         }
+ 
+        backgroundJobs.removeAll(toRemove);
     }
  
  
@@ -297,9 +289,7 @@ public class Main {
  
         List<String> tokens = new ArrayList<>();
  
- 
         StringBuilder current = new StringBuilder();
- 
  
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
