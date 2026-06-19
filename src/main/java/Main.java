@@ -159,6 +159,10 @@ if (errorRedirectFile != null) {
 
 
             String command = parts[0];
+            if (input.contains("|")) {
+    runPipeline(input);
+    continue;
+}
 
 
             switch (command) {
@@ -840,5 +844,73 @@ private static int getNextJobId() {
 
 
     return maxId + 1;
+}
+
+
+private static void runPipeline(String input) {
+
+
+    try {
+
+
+        String[] commands = input.split("\\|", 2);
+
+
+        String[] left =
+                parseCommand(commands[0].trim());
+
+
+        String[] right =
+                parseCommand(commands[1].trim());
+
+
+        ProcessBuilder pb1 =
+                new ProcessBuilder(
+                        Arrays.asList(left)
+                );
+
+
+        ProcessBuilder pb2 =
+                new ProcessBuilder(
+                        Arrays.asList(right)
+                );
+
+
+        pb1.directory(currentDirectory);
+        pb2.directory(currentDirectory);
+
+
+        pb1.redirectError(
+                ProcessBuilder.Redirect.INHERIT
+        );
+
+
+        pb2.redirectError(
+                ProcessBuilder.Redirect.INHERIT
+        );
+
+
+        List<Process> processes =
+                ProcessBuilder.startPipeline(
+                        Arrays.asList(pb1, pb2)
+                );
+
+
+        Process last =
+                processes.get(processes.size() - 1);
+
+
+        last.getInputStream()
+                .transferTo(System.out);
+
+
+        last.waitFor();
+
+
+    } catch (Exception e) {
+
+
+        e.printStackTrace();
+    }
 }
 }
