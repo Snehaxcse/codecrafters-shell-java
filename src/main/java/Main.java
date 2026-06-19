@@ -1,57 +1,77 @@
 import java.io.File;
 import java.util.*;
 
+
 public class Main {
+
 
     private static final Set<String> BUILTINS =
             new HashSet<String>(
                     Arrays.asList("echo", "exit", "type", "pwd", "cd")
             );
 
+
     private static File currentDirectory =
             new File(System.getProperty("user.dir"));
 
+
     public static void main(String[] args) {
+
 
         Scanner scanner = new Scanner(System.in);
 
+
         while (true) {
+
 
             System.out.print("$ ");
 
+
             String input = scanner.nextLine();
+
 
             if (input.trim().isEmpty()) {
                 continue;
             }
 
+
             String[] parts = parseCommand(input);
+
 
             if (parts.length == 0) {
                 continue;
             }
 
+
             String command = parts[0];
+
 
             switch (command) {
 
+
                 case "echo":
 
+
                     for (int i = 1; i < parts.length; i++) {
+
 
                         if (i > 1) {
                             System.out.print(" ");
                         }
 
+
                         System.out.print(parts[i]);
                     }
+
 
                     System.out.println();
                     break;
 
+
                 case "exit":
                     System.exit(0);
                     break;
+
 
                 case "pwd":
                     System.out.println(
@@ -59,21 +79,28 @@ public class Main {
                     );
                     break;
 
+
                 case "cd":
+
 
                     if (parts.length > 1) {
                         changeDirectory(parts[1]);
                     }
 
+
                     break;
 
+
                 case "type":
+
 
                     if (parts.length > 1) {
                         handleType(parts[1]);
                     }
 
+
                     break;
+
 
                 default:
                     runExternal(parts, command);
@@ -81,50 +108,77 @@ public class Main {
         }
     }
 
-    private static String[] parseCommand(String input) {
 
-        List<String> tokens = new ArrayList<>();
+   private static String[] parseCommand(String input) {
 
-        StringBuilder current = new StringBuilder();
 
-        boolean inSingleQuotes = false;
+    List<String> tokens = new ArrayList<>();
 
-        for (int i = 0; i < input.length(); i++) {
 
-            char c = input.charAt(i);
+    StringBuilder current = new StringBuilder();
 
-            if (c == '\'') {
-                inSingleQuotes = !inSingleQuotes;
-                continue;
-            }
 
-            if (Character.isWhitespace(c) && !inSingleQuotes) {
+    boolean inSingleQuotes = false;
+    boolean inDoubleQuotes = false;
 
-                if (current.length() > 0) {
-                    tokens.add(current.toString());
-                    current.setLength(0);
-                }
 
-            } else {
+    for (int i = 0; i < input.length(); i++) {
 
-                current.append(c);
-            }
+
+        char c = input.charAt(i);
+
+
+        if (c == '\'' && !inDoubleQuotes) {
+            inSingleQuotes = !inSingleQuotes;
+            continue;
         }
 
-        if (current.length() > 0) {
-            tokens.add(current.toString());
+
+        if (c == '"' && !inSingleQuotes) {
+            inDoubleQuotes = !inDoubleQuotes;
+            continue;
         }
 
-        return tokens.toArray(new String[0]);
+
+        if (Character.isWhitespace(c)
+                && !inSingleQuotes
+                && !inDoubleQuotes) {
+
+
+            if (current.length() > 0) {
+                tokens.add(current.toString());
+                current.setLength(0);
+            }
+
+
+        } else {
+
+
+            current.append(c);
+        }
     }
+
+
+    if (current.length() > 0) {
+        tokens.add(current.toString());
+    }
+
+
+    return tokens.toArray(new String[0]);
+}
+
 
     private static void changeDirectory(String path) {
 
+
         File target;
+
 
         if (path.equals("~")) {
 
+
             String home = System.getenv("HOME");
+
 
             if (home == null) {
                 System.out.println(
@@ -134,26 +188,37 @@ public class Main {
                 return;
             }
 
+
             target = new File(home);
+
 
         } else if (path.startsWith("/")) {
 
+
             target = new File(path);
 
+
         } else {
+
 
             target = new File(currentDirectory, path);
         }
 
+
         try {
+
 
             target = target.getCanonicalFile();
 
+
             if (target.exists() && target.isDirectory()) {
+
 
                 currentDirectory = target;
 
+
             } else {
+
 
                 System.out.println(
                         "cd: " + path +
@@ -161,7 +226,9 @@ public class Main {
                 );
             }
 
+
         } catch (Exception e) {
+
 
             System.out.println(
                     "cd: " + path +
@@ -170,35 +237,46 @@ public class Main {
         }
     }
 
+
     private static void handleType(String cmd) {
+
 
         if (BUILTINS.contains(cmd)) {
             System.out.println(cmd + " is a shell builtin");
             return;
         }
 
+
         File executable = findExecutable(cmd);
 
+
         if (executable != null) {
+
 
             System.out.println(
                     cmd + " is " +
                     executable.getAbsolutePath()
             );
 
+
         } else {
+
 
             System.out.println(cmd + ": not found");
         }
     }
 
+
     private static File findExecutable(String command) {
 
+
         String path = System.getenv("PATH");
+
 
         if (path == null) {
             return null;
         }
+
 
         String[] directories =
                 path.split(
@@ -207,53 +285,71 @@ public class Main {
                         )
                 );
 
+
         for (String dir : directories) {
 
+
             File file = new File(dir, command);
+
 
             if (file.exists()
                     && file.isFile()
                     && file.canExecute()) {
 
+
                 return file;
             }
         }
 
+
         return null;
     }
+
 
     private static void runExternal(
             String[] commandParts,
             String command
     ) {
 
+
         File executable = findExecutable(command);
 
+
         if (executable == null) {
+
 
             System.out.println(
                     command + ": command not found"
             );
 
+
             return;
         }
 
+
         try {
+
 
             ProcessBuilder pb =
                     new ProcessBuilder(
                             Arrays.asList(commandParts)
                     );
 
+
             pb.directory(currentDirectory);
+
 
             pb.inheritIO();
 
+
             Process process = pb.start();
+
 
             process.waitFor();
 
+
         } catch (Exception e) {
+
 
             e.printStackTrace();
         }
