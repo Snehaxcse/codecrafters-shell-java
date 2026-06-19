@@ -864,40 +864,114 @@ private static void runPipeline(String input) {
                 parseCommand(commands[1].trim());
 
 
-        ProcessBuilder pb1 =
-                new ProcessBuilder(
-                        Arrays.asList(left)
+        boolean leftBuiltin =
+                isBuiltin(left[0]);
+
+
+        boolean rightBuiltin =
+                isBuiltin(right[0]);
+
+
+        if (leftBuiltin && !rightBuiltin) {
+
+
+            String data =
+                    executeBuiltinForPipe(left);
+
+
+            ProcessBuilder pb =
+                    new ProcessBuilder(
+                            Arrays.asList(right)
+                    );
+
+
+            pb.directory(currentDirectory);
+
+
+            Process process =
+                    pb.start();
+
+
+            process.getOutputStream()
+                    .write(data.getBytes());
+
+
+            process.getOutputStream()
+                    .close();
+
+
+            process.getInputStream()
+                    .transferTo(System.out);
+
+
+            process.waitFor();
+
+
+            return;
+        }
+
+
+        if (!leftBuiltin && rightBuiltin) {
+
+
+            ProcessBuilder pb =
+                    new ProcessBuilder(
+                            Arrays.asList(left)
+                    );
+
+
+            pb.directory(currentDirectory);
+
+
+            Process process =
+                    pb.start();
+
+
+            process.waitFor();
+
+
+            System.out.print(
+                    executeBuiltinForPipe(right)
+            );
+
+
+            return;
+        }
+
+
+        if (leftBuiltin && rightBuiltin) {
+
+
+            System.out.print(
+                    executeBuiltinForPipe(right)
+            );
+
+
+            return;
+        }
+
+
+        List<ProcessBuilder> builders =
+                Arrays.asList(
+                        new ProcessBuilder(
+                                Arrays.asList(left)
+                        ),
+                        new ProcessBuilder(
+                                Arrays.asList(right)
+                        )
                 );
-
-
-        ProcessBuilder pb2 =
-                new ProcessBuilder(
-                        Arrays.asList(right)
-                );
-
-
-        pb1.directory(currentDirectory);
-        pb2.directory(currentDirectory);
-
-
-        pb1.redirectError(
-                ProcessBuilder.Redirect.INHERIT
-        );
-
-
-        pb2.redirectError(
-                ProcessBuilder.Redirect.INHERIT
-        );
 
 
         List<Process> processes =
                 ProcessBuilder.startPipeline(
-                        Arrays.asList(pb1, pb2)
+                        builders
                 );
 
 
         Process last =
-                processes.get(processes.size() - 1);
+                processes.get(
+                        processes.size() - 1
+                );
 
 
         last.getInputStream()
@@ -913,4 +987,76 @@ private static void runPipeline(String input) {
         e.printStackTrace();
     }
 }
+
+
+private static boolean isBuiltin(String cmd) {
+    return BUILTINS.contains(cmd);
+}
+private static String executeBuiltinForPipe(String[] parts) {
+
+
+    String command = parts[0];
+
+
+    switch (command) {
+
+
+        case "echo":
+
+
+            StringBuilder sb = new StringBuilder();
+
+
+            for (int i = 1; i < parts.length; i++) {
+
+
+                if (i > 1) {
+                    sb.append(" ");
+                }
+
+
+                sb.append(parts[i]);
+            }
+
+
+            return sb.toString() + "\n";
+
+
+        case "type":
+
+
+            if (parts.length < 2) {
+                return "";
+            }
+
+
+            String cmd = parts[1];
+
+
+            if (BUILTINS.contains(cmd)) {
+                return cmd + " is a shell builtin\n";
+            }
+
+
+            File executable = findExecutable(cmd);
+
+
+            if (executable != null) {
+                return cmd + " is "
+                        + executable.getAbsolutePath()
+                        + "\n";
+            }
+
+
+            return cmd + ": not found\n";
+
+
+        default:
+            return "";
+    }
+}
+
+
+
+
 }
