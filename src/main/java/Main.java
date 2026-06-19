@@ -1,7 +1,7 @@
 import java.io.File;
-import java.util.*;
 import java.io.FileOutputStream;
 import java.io.PrintStream;
+import java.util.*;
 
 
 public class Main {
@@ -38,12 +38,13 @@ public class Main {
 
 
             String redirectFile = null;
+String errorRedirectFile = null;
 
 
-String[] parts = parseCommand(input);
+            String[] parts = parseCommand(input);
 
 
-for (int i = 0; i < parts.length - 1; i++) {
+            for (int i = 0; i < parts.length - 1; i++) {
 
 
     if (parts[i].equals(">") || parts[i].equals("1>")) {
@@ -63,6 +64,30 @@ for (int i = 0; i < parts.length - 1; i++) {
 
         break;
     }
+
+
+    if (parts[i].equals("2>")) {
+
+
+        errorRedirectFile = parts[i + 1];
+
+
+        String[] newParts = new String[i];
+
+
+        System.arraycopy(parts, 0, newParts, 0, i);
+
+
+        parts = newParts;
+
+
+        break;
+    }
+}
+
+
+if (errorRedirectFile != null) {
+    ensureFileExists(errorRedirectFile);
 }
 
 
@@ -80,25 +105,23 @@ for (int i = 0; i < parts.length - 1; i++) {
                 case "echo":
 
 
-    StringBuilder output = new StringBuilder();
+                    StringBuilder output = new StringBuilder();
 
 
-    for (int i = 1; i < parts.length; i++) {
+                    for (int i = 1; i < parts.length; i++) {
 
 
-        if (i > 1) {
-            output.append(" ");
-        }
+                        if (i > 1) {
+                            output.append(" ");
+                        }
 
 
-        output.append(parts[i]);
-    }
+                        output.append(parts[i]);
+                    }
 
 
-    writeOutput(output.toString(), redirectFile);
-
-
-    break;
+                    writeOutput(output.toString(), redirectFile);
+                    break;
 
 
                 case "exit":
@@ -109,13 +132,11 @@ for (int i = 0; i < parts.length - 1; i++) {
                 case "pwd":
 
 
-    writeOutput(
-            currentDirectory.getAbsolutePath(),
-            redirectFile
-    );
-
-
-    break;
+                    writeOutput(
+                            currentDirectory.getAbsolutePath(),
+                            redirectFile
+                    );
+                    break;
 
 
                 case "cd":
@@ -141,126 +162,133 @@ for (int i = 0; i < parts.length - 1; i++) {
 
 
                 default:
-                    runExternal(parts, command, redirectFile);
+
+
+                    runExternal(
+                            parts,
+                            command,
+                            redirectFile,
+                            errorRedirectFile
+                    );
             }
         }
     }
 
 
-   private static String[] parseCommand(String input) {
+    private static String[] parseCommand(String input) {
 
 
-    List<String> tokens = new ArrayList<>();
+        List<String> tokens = new ArrayList<>();
 
 
-    StringBuilder current = new StringBuilder();
+        StringBuilder current = new StringBuilder();
 
 
-    boolean inSingleQuotes = false;
-    boolean inDoubleQuotes = false;
+        boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
 
 
-    for (int i = 0; i < input.length(); i++) {
+        for (int i = 0; i < input.length(); i++) {
 
 
-        char c = input.charAt(i);
+            char c = input.charAt(i);
 
 
-        if (inDoubleQuotes) {
+            if (inDoubleQuotes) {
 
 
-            if (c == '\\' && i + 1 < input.length()) {
+                if (c == '\\' && i + 1 < input.length()) {
 
 
-                char next = input.charAt(i + 1);
+                    char next = input.charAt(i + 1);
 
 
-                if (next == '"' || next == '\\') {
-                    current.append(next);
-                    i++;
+                    if (next == '"' || next == '\\') {
+                        current.append(next);
+                        i++;
+                        continue;
+                    }
+
+
+                    current.append('\\');
                     continue;
                 }
 
 
-                current.append('\\');
+                if (c == '"') {
+                    inDoubleQuotes = false;
+                    continue;
+                }
+
+
+                current.append(c);
+                continue;
+            }
+
+
+            if (inSingleQuotes) {
+
+
+                if (c == '\'') {
+                    inSingleQuotes = false;
+                    continue;
+                }
+
+
+                current.append(c);
+                continue;
+            }
+
+
+            if (c == '\\') {
+
+
+                if (i + 1 < input.length()) {
+                    current.append(input.charAt(i + 1));
+                    i++;
+                }
+
+
+                continue;
+            }
+
+
+            if (c == '\'') {
+                inSingleQuotes = true;
                 continue;
             }
 
 
             if (c == '"') {
-                inDoubleQuotes = false;
+                inDoubleQuotes = true;
+                continue;
+            }
+
+
+            if (Character.isWhitespace(c)) {
+
+
+                if (current.length() > 0) {
+                    tokens.add(current.toString());
+                    current.setLength(0);
+                }
+
+
                 continue;
             }
 
 
             current.append(c);
-            continue;
         }
 
 
-        if (inSingleQuotes) {
-
-
-            if (c == '\'') {
-                inSingleQuotes = false;
-                continue;
-            }
-
-
-            current.append(c);
-            continue;
+        if (current.length() > 0) {
+            tokens.add(current.toString());
         }
 
 
-        if (c == '\\') {
-
-
-            if (i + 1 < input.length()) {
-                current.append(input.charAt(i + 1));
-                i++;
-            }
-
-
-            continue;
-        }
-
-
-        if (c == '\'') {
-            inSingleQuotes = true;
-            continue;
-        }
-
-
-        if (c == '"') {
-            inDoubleQuotes = true;
-            continue;
-        }
-
-
-        if (Character.isWhitespace(c)) {
-
-
-            if (current.length() > 0) {
-                tokens.add(current.toString());
-                current.setLength(0);
-            }
-
-
-            continue;
-        }
-
-
-        current.append(c);
+        return tokens.toArray(new String[0]);
     }
-
-
-    if (current.length() > 0) {
-        tokens.add(current.toString());
-    }
-
-
-    return tokens.toArray(new String[0]);
-}
 
 
     private static void changeDirectory(String path) {
@@ -278,7 +306,7 @@ for (int i = 0; i < parts.length - 1; i++) {
             if (home == null) {
                 System.out.println(
                         "cd: " + path +
-                        ": No such file or directory"
+                                ": No such file or directory"
                 );
                 return;
             }
@@ -317,7 +345,7 @@ for (int i = 0; i < parts.length - 1; i++) {
 
                 System.out.println(
                         "cd: " + path +
-                        ": No such file or directory"
+                                ": No such file or directory"
                 );
             }
 
@@ -327,7 +355,7 @@ for (int i = 0; i < parts.length - 1; i++) {
 
             System.out.println(
                     "cd: " + path +
-                    ": No such file or directory"
+                            ": No such file or directory"
             );
         }
     }
@@ -350,7 +378,7 @@ for (int i = 0; i < parts.length - 1; i++) {
 
             System.out.println(
                     cmd + " is " +
-                    executable.getAbsolutePath()
+                            executable.getAbsolutePath()
             );
 
 
@@ -404,7 +432,8 @@ for (int i = 0; i < parts.length - 1; i++) {
     private static void runExternal(
         String[] commandParts,
         String command,
-        String redirectFile
+        String redirectFile,
+        String errorRedirectFile
 ) {
 
 
@@ -448,6 +477,19 @@ for (int i = 0; i < parts.length - 1; i++) {
             );
 
 
+        } else if (errorRedirectFile != null) {
+
+
+            pb.redirectError(
+                    new File(errorRedirectFile)
+            );
+
+
+            pb.redirectOutput(
+                    ProcessBuilder.Redirect.INHERIT
+            );
+
+
         } else {
 
 
@@ -467,46 +509,62 @@ for (int i = 0; i < parts.length - 1; i++) {
         e.printStackTrace();
     }
 }
-private static void writeOutput(
-        String content,
-        String redirectFile
-) {
 
 
-    if (redirectFile == null) {
+    private static void ensureFileExists(String fileName) {
 
 
-        System.out.println(content);
-
-
+    if (fileName == null) {
         return;
     }
 
 
     try {
-
-
-        PrintStream ps =
-                new PrintStream(
-                        new FileOutputStream(
-                                redirectFile,
-                                false
-                        )
-                );
-
-
-        ps.println(content);
-
-
-        ps.close();
-
-
+        new FileOutputStream(fileName, false).close();
     } catch (Exception e) {
-
-
         e.printStackTrace();
     }
 }
 
 
+    private static void writeOutput(
+            String content,
+            String redirectFile
+    ) {
+
+
+        if (redirectFile == null) {
+
+
+            System.out.println(content);
+
+
+            return;
+        }
+
+
+        try {
+
+
+            PrintStream ps =
+                    new PrintStream(
+                            new FileOutputStream(
+                                    redirectFile,
+                                    false
+                            )
+                    );
+
+
+            ps.println(content);
+
+
+            ps.close();
+
+
+        } catch (Exception e) {
+
+
+            e.printStackTrace();
+        }
+    }
 }
