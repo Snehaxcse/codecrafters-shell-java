@@ -1,5 +1,7 @@
 import java.io.File;
 import java.util.*;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
 
 
 public class Main {
@@ -35,7 +37,33 @@ public class Main {
             }
 
 
-            String[] parts = parseCommand(input);
+            String redirectFile = null;
+
+
+String[] parts = parseCommand(input);
+
+
+for (int i = 0; i < parts.length - 1; i++) {
+
+
+    if (parts[i].equals(">") || parts[i].equals("1>")) {
+
+
+        redirectFile = parts[i + 1];
+
+
+        String[] newParts = new String[i];
+
+
+        System.arraycopy(parts, 0, newParts, 0, i);
+
+
+        parts = newParts;
+
+
+        break;
+    }
+}
 
 
             if (parts.length == 0) {
@@ -52,20 +80,25 @@ public class Main {
                 case "echo":
 
 
-                    for (int i = 1; i < parts.length; i++) {
+    StringBuilder output = new StringBuilder();
 
 
-                        if (i > 1) {
-                            System.out.print(" ");
-                        }
+    for (int i = 1; i < parts.length; i++) {
 
 
-                        System.out.print(parts[i]);
-                    }
+        if (i > 1) {
+            output.append(" ");
+        }
 
 
-                    System.out.println();
-                    break;
+        output.append(parts[i]);
+    }
+
+
+    writeOutput(output.toString(), redirectFile);
+
+
+    break;
 
 
                 case "exit":
@@ -74,10 +107,15 @@ public class Main {
 
 
                 case "pwd":
-                    System.out.println(
-                            currentDirectory.getAbsolutePath()
-                    );
-                    break;
+
+
+    writeOutput(
+            currentDirectory.getAbsolutePath(),
+            redirectFile
+    );
+
+
+    break;
 
 
                 case "cd":
@@ -103,7 +141,7 @@ public class Main {
 
 
                 default:
-                    runExternal(parts, command);
+                    runExternal(parts, command, redirectFile);
             }
         }
     }
@@ -365,7 +403,8 @@ public class Main {
 
     private static void runExternal(
         String[] commandParts,
-        String command
+        String command,
+        String redirectFile
 ) {
 
 
@@ -396,7 +435,24 @@ public class Main {
         pb.directory(currentDirectory);
 
 
-        pb.inheritIO();
+        if (redirectFile != null) {
+
+
+            pb.redirectOutput(
+                    new File(redirectFile)
+            );
+
+
+            pb.redirectError(
+                    ProcessBuilder.Redirect.INHERIT
+            );
+
+
+        } else {
+
+
+            pb.inheritIO();
+        }
 
 
         Process process = pb.start();
@@ -411,4 +467,46 @@ public class Main {
         e.printStackTrace();
     }
 }
+private static void writeOutput(
+        String content,
+        String redirectFile
+) {
+
+
+    if (redirectFile == null) {
+
+
+        System.out.println(content);
+
+
+        return;
+    }
+
+
+    try {
+
+
+        PrintStream ps =
+                new PrintStream(
+                        new FileOutputStream(
+                                redirectFile,
+                                false
+                        )
+                );
+
+
+        ps.println(content);
+
+
+        ps.close();
+
+
+    } catch (Exception e) {
+
+
+        e.printStackTrace();
+    }
+}
+
+
 }
