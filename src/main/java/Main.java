@@ -39,6 +39,7 @@ public class Main {
 
             String redirectFile = null;
 String errorRedirectFile = null;
+boolean appendOutput = false;
 
 
             String[] parts = parseCommand(input);
@@ -50,20 +51,33 @@ String errorRedirectFile = null;
     if (parts[i].equals(">") || parts[i].equals("1>")) {
 
 
-        redirectFile = parts[i + 1];
+    redirectFile = parts[i + 1];
+    appendOutput = false;
 
 
-        String[] newParts = new String[i];
+    String[] newParts = new String[i];
+    System.arraycopy(parts, 0, newParts, 0, i);
 
 
-        System.arraycopy(parts, 0, newParts, 0, i);
+    parts = newParts;
+    break;
+}
 
 
-        parts = newParts;
+if (parts[i].equals(">>") || parts[i].equals("1>>")) {
 
 
-        break;
-    }
+    redirectFile = parts[i + 1];
+    appendOutput = true;
+
+
+    String[] newParts = new String[i];
+    System.arraycopy(parts, 0, newParts, 0, i);
+
+
+    parts = newParts;
+    break;
+}
 
 
     if (parts[i].equals("2>")) {
@@ -120,7 +134,11 @@ if (errorRedirectFile != null) {
                     }
 
 
-                    writeOutput(output.toString(), redirectFile);
+                    writeOutput(
+        output.toString(),
+        redirectFile,
+        appendOutput
+);
                     break;
 
 
@@ -133,9 +151,10 @@ if (errorRedirectFile != null) {
 
 
                     writeOutput(
-                            currentDirectory.getAbsolutePath(),
-                            redirectFile
-                    );
+        currentDirectory.getAbsolutePath(),
+        redirectFile,
+        appendOutput
+);
                     break;
 
 
@@ -165,11 +184,12 @@ if (errorRedirectFile != null) {
 
 
                     runExternal(
-                            parts,
-                            command,
-                            redirectFile,
-                            errorRedirectFile
-                    );
+        parts,
+        command,
+        redirectFile,
+        errorRedirectFile,
+        appendOutput
+);
             }
         }
     }
@@ -433,7 +453,8 @@ if (errorRedirectFile != null) {
         String[] commandParts,
         String command,
         String redirectFile,
-        String errorRedirectFile
+        String errorRedirectFile,
+        boolean appendOutput
 ) {
 
 
@@ -467,9 +488,23 @@ if (errorRedirectFile != null) {
         if (redirectFile != null) {
 
 
-            pb.redirectOutput(
+           if (appendOutput) {
+
+
+    pb.redirectOutput(
+            ProcessBuilder.Redirect.appendTo(
                     new File(redirectFile)
-            );
+            )
+    );
+
+
+} else {
+
+
+    pb.redirectOutput(
+            new File(redirectFile)
+    );
+}
 
 
             pb.redirectError(
@@ -527,44 +562,41 @@ if (errorRedirectFile != null) {
 }
 
 
-    private static void writeOutput(
-            String content,
-            String redirectFile
-    ) {
+   private static void writeOutput(
+        String content,
+        String redirectFile,
+        boolean append
+) {
 
 
-        if (redirectFile == null) {
+    if (redirectFile == null) {
 
 
-            System.out.println(content);
-
-
-            return;
-        }
-
-
-        try {
-
-
-            PrintStream ps =
-                    new PrintStream(
-                            new FileOutputStream(
-                                    redirectFile,
-                                    false
-                            )
-                    );
-
-
-            ps.println(content);
-
-
-            ps.close();
-
-
-        } catch (Exception e) {
-
-
-            e.printStackTrace();
-        }
+        System.out.println(content);
+        return;
     }
+
+
+    try {
+
+
+        PrintStream ps =
+                new PrintStream(
+                        new FileOutputStream(
+                                redirectFile,
+                                append
+                        )
+                );
+
+
+        ps.println(content);
+        ps.close();
+
+
+    } catch (Exception e) {
+
+
+        e.printStackTrace();
+    }
+}
 }
